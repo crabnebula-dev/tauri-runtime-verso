@@ -17,7 +17,6 @@ use verso::{VersoBuilder, VersoviewController};
 use windows::Win32::Foundation::HWND;
 
 use std::{
-    collections::HashMap,
     fmt::{self, Debug},
     sync::{Arc, Mutex},
 };

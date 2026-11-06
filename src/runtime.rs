@@ -329,17 +329,24 @@ impl<T: UserEvent> RuntimeContext<T> {
     /// and if not prevented, send [`WindowEvent::Destroyed`]
     /// then checks if there're windows left, if not, send [`RunEvent::ExitRequested`]
     /// returns if we should exit the event loop
+    ///
+    /// The `windows` lock must not be held while calling `callback`, event listeners run in it
+    /// and creating a window from one of them needs that lock on this same thread
     pub fn handle_close_window_request<F: FnMut(RunEvent<T>) + 'static>(
         &self,
         callback: &mut F,
         id: WindowId,
         force: bool,
     ) -> bool {
-        let mut windows = self.windows.lock().unwrap();
-        let Some(window) = windows.get(&id) else {
+        let Some(label) = self
+            .windows
+            .lock()
+            .unwrap()
+            .get(&id)
+            .map(|window| window.label.clone())
+        else {
             return false;
         };
-        let label = window.label.clone();
 
         if !force {
             let (tx, rx) = channel();
@@ -354,9 +361,12 @@ impl<T: UserEvent> RuntimeContext<T> {
             }
         }
 
-        let webview_weak = std::sync::Arc::downgrade(&window.webview);
+        let Some(window) = self.windows.lock().unwrap().remove(&id) else {
+            return false;
+        };
+        let webview_weak = Arc::downgrade(&window.webview);
+        drop(window);
 
-        windows.remove(&id);
         callback(RunEvent::WindowEvent {
             label,
             event: WindowEvent::Destroyed,
@@ -372,8 +382,7 @@ impl<T: UserEvent> RuntimeContext<T> {
             }
         }
 
-        let is_empty = windows.is_empty();
-        if !is_empty {
+        if !self.windows.lock().unwrap().is_empty() {
             return false;
         }
 
