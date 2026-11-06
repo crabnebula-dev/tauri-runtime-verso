@@ -1,9 +1,9 @@
 #![allow(unused_variables)]
 
 use tauri_runtime::{
-    Error, Result, UserEvent, WebviewDispatch, WebviewEventId,
+    Error, Result, UserEvent, WebviewDispatch,
     dpi::{PhysicalPosition, PhysicalSize, Position, Size},
-    window::{WebviewEvent, WindowId},
+    window::WindowId,
 };
 use url::Url;
 use verso::VersoviewController;
@@ -38,11 +38,6 @@ impl<T: UserEvent> WebviewDispatch<T> for VersoWebviewDispatcher<T> {
 
     fn run_on_main_thread<F: FnOnce() + Send + 'static>(&self, f: F) -> Result<()> {
         self.context.run_on_main_thread(f)
-    }
-
-    /// Unsupported, has no effect when called, the callback will not be called
-    fn on_webview_event<F: Fn(&WebviewEvent) + Send + 'static>(&self, f: F) -> WebviewEventId {
-        self.context.next_window_event_id()
     }
 
     /// Unsupported, has no effect when called, the callback will not be called

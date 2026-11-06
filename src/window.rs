@@ -3,13 +3,12 @@
 use tauri::{LogicalPosition, LogicalSize};
 use tauri_runtime::{
     Error, Icon, ProgressBarState, Result, UserAttentionType, UserEvent, WindowDispatch,
-    WindowEventId,
     dpi::{PhysicalPosition, PhysicalSize, Position, Size},
     monitor::Monitor,
     webview::{DetachedWebview, PendingWebview},
     window::{
         CursorIcon, DetachedWindow, PendingWindow, RawWindow, WindowBuilder, WindowBuilderBase,
-        WindowEvent, WindowId,
+        WindowId,
     },
 };
 use tauri_utils::{Theme, config::WindowConfig};
@@ -34,7 +33,6 @@ use crate::{
 pub(crate) struct Window {
     pub(crate) label: String,
     pub(crate) webview: Arc<Mutex<VersoviewController>>,
-    pub(crate) on_window_event_listeners: WindowEventListeners,
 }
 
 #[derive(Debug, Clone)]
@@ -347,16 +345,12 @@ impl WindowBuilder for VersoWindowBuilder {
     }
 }
 
-pub type WindowEventHandler = Box<dyn Fn(&WindowEvent) + Send>;
-pub type WindowEventListeners = Arc<Mutex<HashMap<WindowEventId, WindowEventHandler>>>;
-
 /// The Tauri [`WindowDispatch`] for [`VersoRuntime`].
 #[derive(Clone)]
 pub struct VersoWindowDispatcher<T: UserEvent> {
     pub(crate) id: WindowId,
     pub(crate) context: RuntimeContext<T>,
     pub(crate) webview: Arc<Mutex<VersoviewController>>,
-    pub(crate) on_window_event_listeners: WindowEventListeners,
 }
 
 impl<T: UserEvent> Debug for VersoWindowDispatcher<T> {
@@ -376,16 +370,6 @@ impl<T: UserEvent> WindowDispatch<T> for VersoWindowDispatcher<T> {
 
     fn run_on_main_thread<F: FnOnce() + Send + 'static>(&self, f: F) -> Result<()> {
         self.context.run_on_main_thread(f)
-    }
-
-    /// Currently only [`WindowEvent::CloseRequested`] will be emitted
-    fn on_window_event<F: Fn(&WindowEvent) + Send + 'static>(&self, f: F) -> WindowEventId {
-        let id = self.context.next_window_event_id();
-        self.on_window_event_listeners
-            .lock()
-            .unwrap()
-            .insert(id, Box::new(f));
-        id
     }
 
     fn scale_factor(&self) -> Result<f64> {

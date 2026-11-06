@@ -17,10 +17,10 @@ versoview_build = { git = "https://github.com/tauri-apps/verso", rev = "572f47ca
 
 [dependencies]
 verso = { workspace = true }
-tauri = { version = "3.0.0-alpha.4" }
-tauri-runtime = "3.0.0-alpha.3"
-tauri-utils = "3.0.0-alpha.3"
-tao = "0.34"
+tauri = { version = "3.0.0-alpha.6" }
+tauri-runtime = "3.0.0-alpha.5"
+tauri-utils = "3.0.0-alpha.4"
+tao = "0.37"
 raw-window-handle = "0.6"
 url = "2"
 http = "1"

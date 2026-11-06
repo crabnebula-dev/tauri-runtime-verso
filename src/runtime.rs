@@ -10,7 +10,7 @@ use tao::{
 };
 use tauri_runtime::{
     DeviceEventFilter, Error, EventLoopProxy, ExitRequestedEventAction, Result, RunEvent, Runtime,
-    RuntimeHandle, RuntimeInitArgs, UserEvent, WindowEventId,
+    RuntimeHandle, RuntimeInitArgs, UserEvent,
     dpi::PhysicalPosition,
     monitor::Monitor,
     webview::{DetachedWebview, PendingWebview},
@@ -89,8 +89,6 @@ pub struct RuntimeContext<T: UserEvent> {
     main_thread_id: ThreadId,
     next_window_id: Arc<AtomicU32>,
     next_webview_id: Arc<AtomicU32>,
-    next_window_event_id: Arc<AtomicU32>,
-    next_webview_event_id: Arc<AtomicU32>,
 }
 
 impl<T: UserEvent> RuntimeContext<T> {
@@ -141,14 +139,6 @@ impl<T: UserEvent> RuntimeContext<T> {
 
     pub fn next_webview_id(&self) -> u32 {
         self.next_webview_id.fetch_add(1, Ordering::Relaxed)
-    }
-
-    pub fn next_window_event_id(&self) -> WindowEventId {
-        self.next_window_event_id.fetch_add(1, Ordering::Relaxed)
-    }
-
-    pub fn next_webview_event_id(&self) -> WindowEventId {
-        self.next_webview_event_id.fetch_add(1, Ordering::Relaxed)
     }
 
     /// `after_window_creation` not supported
@@ -303,13 +293,10 @@ impl<T: UserEvent> RuntimeContext<T> {
             })
             .map_err(|e| tauri_runtime::Error::CreateWindow(e.into()))?;
 
-        let on_window_event_listeners = Arc::new(Mutex::new(HashMap::new()));
-
         let webview = Arc::new(Mutex::new(webview));
         let window = Window {
             label: label.clone(),
             webview: webview.clone(),
-            on_window_event_listeners: on_window_event_listeners.clone(),
         };
 
         self.windows.lock().unwrap().insert(window_id, window);
@@ -321,7 +308,6 @@ impl<T: UserEvent> RuntimeContext<T> {
                 id: window_id,
                 context: self.clone(),
                 webview: webview.clone(),
-                on_window_event_listeners,
             },
             webview: Some(DetachedWindowWebview {
                 webview: DetachedWebview {
@@ -354,16 +340,9 @@ impl<T: UserEvent> RuntimeContext<T> {
             return false;
         };
         let label = window.label.clone();
-        let on_window_event_listeners = window.on_window_event_listeners.clone();
 
         if !force {
             let (tx, rx) = channel();
-            let window_event = WindowEvent::CloseRequested {
-                signal_tx: tx.clone(),
-            };
-            for handler in on_window_event_listeners.lock().unwrap().values() {
-                handler(&window_event);
-            }
             callback(RunEvent::WindowEvent {
                 label: label.clone(),
                 event: WindowEvent::CloseRequested { signal_tx: tx },
@@ -382,10 +361,6 @@ impl<T: UserEvent> RuntimeContext<T> {
             label,
             event: WindowEvent::Destroyed,
         });
-
-        // This is required becuase tauri puts in a clone of the window in to WindowEventHandler closure,
-        // and we need to clear it for the window to drop or else it will stay there forever
-        on_window_event_listeners.lock().unwrap().clear();
 
         if let Some(webview) = webview_weak.upgrade() {
             log::warn!(
@@ -675,8 +650,6 @@ impl<T: UserEvent> VersoRuntime<T> {
             main_thread_id: current_thread().id(),
             next_window_id: Default::default(),
             next_webview_id: Default::default(),
-            next_window_event_id: Default::default(),
-            next_webview_event_id: Default::default(),
         };
         Self {
             context,
